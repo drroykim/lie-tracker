@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Lie Tracker</title>
+    <meta name="description" content="An app that logs every time your AI assistant states something false or unverified as fact." />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --ink: #111111;
+        --muted: #555555;
+        --rule: #111111;
+        --hairline: #d8d8d8;
+        --panel: #f4f4f4;
+        --accent: #c8102e;
+        --accent-ink: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101010;
+          --ink: #f2f2f2;
+          --muted: #a8a8a8;
+          --rule: #f2f2f2;
+          --hairline: #333333;
+          --panel: #1b1b1b;
+          --accent: #e0344c;
+          --accent-ink: #ffffff;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: Helvetica, Arial, ui-sans-serif, system-ui, sans-serif;
+        line-height: 1.45;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      main {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: clamp(28px, 6vw, 64px) clamp(20px, 5vw, 48px) clamp(48px, 8vw, 80px);
+      }
+
+      /* Header */
+      .kicker {
+        margin: 0 0 14px;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(56px, 13vw, 116px);
+        line-height: 0.95;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        text-transform: uppercase;
+      }
+      .lede {
+        margin: 26px 0 0;
+        font-size: clamp(22px, 4.6vw, 32px);
+        line-height: 1.3;
+        font-weight: 600;
+        max-width: 22em;
+      }
+      .lede .false { color: var(--accent); }
+
+      section { margin-top: clamp(44px, 8vw, 72px); }
+      h2 {
+        margin: 0 0 20px;
+        padding-top: 18px;
+        border-top: 3px solid var(--rule);
+        font-size: clamp(24px, 5vw, 34px);
+        line-height: 1.15;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      p { font-size: 19px; margin: 0 0 16px; max-width: 38em; }
+      p:last-child { margin-bottom: 0; }
+
+      /* Incident record fields */
+      .fields {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border: 2px solid var(--rule);
+      }
+      .field { padding: 20px; }
+      .field + .field { border-left: 1px solid var(--hairline); }
+      .field .num {
+        display: block;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--accent);
+        margin-bottom: 10px;
+      }
+      .field h3 { margin: 0 0 8px; font-size: 21px; line-height: 1.2; }
+      .field p { font-size: 17px; color: var(--muted); margin: 0; }
+      @media (max-width: 640px) {
+        .fields { grid-template-columns: 1fr; }
+        .field + .field { border-left: none; border-top: 1px solid var(--hairline); }
+      }
+
+      /* Home view stats */
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        border-top: 1px solid var(--hairline);
+      }
+      .stat {
+        padding: 22px 20px 22px 0;
+        border-bottom: 1px solid var(--hairline);
+      }
+      .stat:nth-child(even) { padding-left: 20px; border-left: 1px solid var(--hairline); }
+      .stat h3 { margin: 0 0 6px; font-size: 21px; line-height: 1.2; }
+      .stat p { font-size: 17px; color: var(--muted); margin: 0; }
+      @media (max-width: 640px) {
+        .stats { grid-template-columns: 1fr; }
+        .stat:nth-child(even) { padding-left: 0; border-left: none; }
+      }
+
+      /* Origin */
+      .origin-date {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 0 0 12px;
+      }
+      .origin p { font-size: clamp(20px, 4.2vw, 25px); line-height: 1.45; font-weight: 500; max-width: 32em; }
+      .origin strong { color: var(--accent); font-weight: 800; }
+
+      /* Prompt */
+      .prompt-box {
+        background: var(--panel);
+        border: 2px solid var(--rule);
+        padding: clamp(20px, 4vw, 30px);
+      }
+      .prompt-text {
+        margin: 0;
+        font-size: clamp(19px, 4vw, 23px);
+        line-height: 1.5;
+        font-weight: 500;
+        max-width: none;
+      }
+      .copy-row {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-top: 24px;
+      }
+      button {
+        appearance: none;
+        border: 2px solid var(--accent);
+        background: var(--accent);
+        color: var(--accent-ink);
+        font: inherit;
+        font-size: 18px;
+        font-weight: 700;
+        padding: 14px 28px;
+        min-height: 52px;
+        cursor: pointer;
+        border-radius: 0;
+      }
+      button:hover { filter: brightness(1.08); }
+      button:active { transform: translateY(1px); }
+      button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+      .copy-status { font-size: 17px; font-weight: 700; min-height: 1.45em; }
+      .after { margin-top: 18px; font-size: 17px; color: var(--muted); }
+
+      footer {
+        margin-top: clamp(48px, 8vw, 72px);
+        padding-top: 18px;
+        border-top: 3px solid var(--rule);
+        font-size: 17px;
+        font-weight: 600;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button:active { transform: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="kicker">For Muse users</p>
+        <h1>Lie Tracker</h1>
+        <p class="lede">An app that logs every time your AI assistant states something <span class="false">false or unverified</span> as fact.</p>
+      </header>
+
+      <section aria-labelledby="record-heading">
+        <h2 id="record-heading">Every incident, on the record</h2>
+        <div class="fields">
+          <div class="field">
+            <span class="num">01</span>
+            <h3>The date</h3>
+            <p>When the assistant said it.</p>
+          </div>
+          <div class="field">
+            <span class="num">02</span>
+            <h3>What it claimed</h3>
+            <p>The statement, as it was given to you.</p>
+          </div>
+          <div class="field">
+            <span class="num">03</span>
+            <h3>What was actually true</h3>
+            <p>The fact, once it was checked.</p>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="home-heading">
+        <h2 id="home-heading">The home view</h2>
+        <div class="stats">
+          <div class="stat">
+            <h3>Total count, in big numbers</h3>
+            <p>Every logged incident, added up. No hiding from the number.</p>
+          </div>
+          <div class="stat">
+            <h3>Days since the last incident</h3>
+            <p>How long the assistant has gone without getting caught.</p>
+          </div>
+          <div class="stat">
+            <h3>Frequency per week and per month</h3>
+            <p>How often it happens, not just how many times.</p>
+          </div>
+          <div class="stat">
+            <h3>A chart over time</h3>
+            <p>Whether it is getting better or worse.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="origin" aria-labelledby="origin-heading">
+        <h2 id="origin-heading">Where it came from</h2>
+        <p class="origin-date">December 13, 2026 &middot; Incheon Airport</p>
+        <p>The Lie Tracker was built on December 13, 2026, after the assistant twice in one day stated unverified things as fact to its user at Incheon Airport: a lounge ranking built from review sites that contradicted the user&rsquo;s own experience, and a skincare store location near Gate 27 that <strong>did not exist</strong>. The user asked for an app to track how many times it happens, and how often. This is that app.</p>
+      </section>
+
+      <section aria-labelledby="get-heading">
+        <h2 id="get-heading">Get your own</h2>
+        <p>Copy this prompt and paste it to your Muse. It will build your Lie Tracker and start logging.</p>
+        <div class="prompt-box">
+          <p class="prompt-text" id="prompt-text">Build me a Lie Tracker app. It logs every time you state something false or unverified as fact to me. Each incident records the date, what you claimed, and what was actually true. Show the total count in big numbers, days since the last incident, frequency per week and per month, and a chart over time. Let me add, edit, and delete incidents, and log new ones yourself whenever I catch you.</p>
+          <div class="copy-row">
+            <button type="button" id="copy-button">Copy the prompt</button>
+            <span class="copy-status" id="copy-status" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+        <p class="after">Then catch it lying, and make it write the incident down.</p>
+      </section>
+
+      <footer>Trust is earned. The count is the count.</footer>
+    </main>
+
+    <script>
+      (function () {
+        var button = document.getElementById('copy-button');
+        var status = document.getElementById('copy-status');
+        var promptText = document.getElementById('prompt-text').textContent.trim();
+
+        function done() {
+          status.textContent = 'Copied.';
+          button.textContent = 'Copied';
+          setTimeout(function () { button.textContent = 'Copy the prompt'; }, 2500);
+        }
+        function fallback() {
+          var ta = document.createElement('textarea');
+          ta.value = promptText;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, ta.value.length);
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          document.body.removeChild(ta);
+          if (ok) { done(); }
+          else { status.textContent = 'Copy failed. Select the text above and copy it manually.'; }
+        }
+
+        button.addEventListener('click', function () {
+          status.textContent = '';
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(promptText).then(done, fallback);
+          } else {
+            fallback();
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
